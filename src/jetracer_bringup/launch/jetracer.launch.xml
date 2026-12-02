@@ -1,0 +1,96 @@
+<launch>
+    <let name="pkg" value="$(find-pkg-share jetracer_bringup)" />
+    <let name="controller_pkg" value="$(find-pkg-share jetracer_control)" />
+    <let name="navigation_pkg" value="$(find-pkg-share platform_navigation)" />
+
+    <let name="rviz_path" 
+        value="$(find-pkg-share jetracer_bringup)/rviz/display.rviz"/>
+    <let name="tmux" value="$(find-pkg-share platform_bringup)/config/twist_mux.yaml" />
+
+    <let name="params_file" value="$(var controller_pkg)/config/jetracer_controllers.yaml" />
+    <let name="urdf_file" value="$(var controller_pkg)/description/jetracer.urdf.xacro" />
+    
+    <let name="robot_description" value="$(command 'xacro $(var urdf_file)')" />
+
+    <node pkg="controller_manager" exec="ros2_control_node" output="both">
+        <param name="robot_description" value="$(var robot_description)" />
+        <param from="$(var params_file)" />
+
+        <remap from="/bicycle_steering_controller/odometry" to="/odom" />
+    </node>
+
+    <node pkg="robot_state_publisher" exec="robot_state_publisher" output="both">
+        <param name="robot_description" value="$(var robot_description)" />
+    </node>
+
+    <node pkg="controller_manager" exec="spawner" name="jsb_spawner"
+            args="joint_state_broadcaster -c /controller_manager" />
+
+    <node pkg="controller_manager" exec="spawner" name="bicycle_spawner"
+            args="bicycle_steering_controller -c /controller_manager" />
+
+    <node pkg="twist_stamper" exec="twist_unstamper" name="twist_unstamper" output="screen">
+        <remap from="cmd_vel_in" to="/ittc/cmd_vel"/>
+        <remap from="cmd_vel_out" to="/ittc/cmd_vel_unstamped"/>
+    </node>
+
+    <node pkg="twist_stamper" exec="twist_unstamper" name="twist_unstamper" output="screen">
+        <remap from="cmd_vel_in" to="/ftg/cmd_vel"/>
+        <remap from="cmd_vel_out" to="/ftg/cmd_vel_unstamped"/>
+    </node>
+
+    <node pkg="twist_stamper" exec="twist_unstamper" name="twist_unstamper" output="screen">
+        <remap from="cmd_vel_in" to="/pursuit/cmd_vel"/>
+        <remap from="cmd_vel_out" to="/pursuit/cmd_vel_unstamped"/>
+    </node>
+
+    <node pkg="twist_stamper" exec="twist_unstamper" name="twist_unstamper" output="screen">
+        <remap from="cmd_vel_in" to="/teleop/cmd_vel"/>
+        <remap from="cmd_vel_out" to="/teleop/cmd_vel_unstamped"/>
+    </node>
+
+    <node pkg="twist_stamper" exec="twist_stamper" name="twist_stamper" output="screen">
+        <remap from="cmd_vel_in" to="/cmd_vel_out"/>
+        <remap from="cmd_vel_out" to="/bicycle_steering_controller/reference"/>
+    </node>
+
+    <!-- teleop /cmd_vel -> twist_mux -->
+    <node pkg="topic_tools" exec="relay" name="cmd_vel_relay" output="screen"
+            args="/cmd_vel /teleop/cmd_vel" />
+
+    <node pkg="twist_mux" exec="twist_mux" name="twist_mux" output="screen">
+        <param from="$(var tmux)" /> 
+        <!-- <remap from="cmd_vel_out" to="/bicycle_steering_controller/reference"/> -->
+    </node>
+
+    <node pkg="platform_navigation" exec="ittc" name="ittc" output="screen">
+        <remap from="/ackermann_steering_controller/reference" to="/bicycle_steering_controller/reference"/>
+    </node>
+
+    <node pkg="platform_navigation" exec="gap_follower" name="gap_follower" output="screen">
+        <remap from="/ackermann_steering_controller/reference" to="/ftg/cmd_vel"/>
+        <param name="max_distance" value="0.2" />
+        <param name="fov_dev" value="180" />
+        <param name="gap_threshold" value="0.2" />
+        <param name="bubble_size_m" value="0.10" />
+        <param name="wheelbase" value="0.173" />
+        <param name="max_steering_angle" value="0.6" />
+        <param name="drive_speed" value="0.8" />
+    </node>
+
+    <!-- <node pkg="platform_navigation" exec="cone_detector" name="cone_detector" output="screen">
+        <param name="min_range" value="0.2" />
+        <param name="max_range" value="1.0" />
+        <param name="cluster_threshold" value="0.15" />
+        <param name="min_cluster_size" value="3" />
+        <param name="max_cluster_size" value="100" />
+        <param name="min_cone_width" value="0.1" />
+        <param name="max_cone_width" value="0.5" />
+    </node> -->
+
+    <!-- <node pkg="loop_detector" exec="loop_detector" name="loop_detector" output="screen">
+    </node> -->
+
+    <!-- <node pkg="platform_navigation" exec="cone_slam" name="cone_slam" output="screen"/> -->
+
+</launch>
