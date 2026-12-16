@@ -9,7 +9,10 @@ services:
     restart: unless-stopped
     environment:
       - ROS_DOMAIN_ID=0
+      - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/fastdds_udp.xml
     volumes:
+      - ./fastdds_udp.xml:/fastdds_udp.xml:ro
       - ./src:/jetson_ws/src
       - ws_build:/jetson_ws/build
       - ws_install:/jetson_ws/install
@@ -58,8 +61,9 @@ services:
     environment:
       - ROS_DOMAIN_ID=0
       - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-      - DISPLAY=
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/fastdds_udp.xml
     volumes:
+      - ./fastdds_udp.xml:/fastdds_udp.xml:ro
       - /dev:/dev
       - /tmp/argus_socket:/tmp/argus_socket
     entrypoint: [""]
