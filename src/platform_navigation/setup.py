@@ -29,6 +29,7 @@ setup(
             'ittc = platform_navigation.ittc:main',
             'cone_detector = platform_navigation.cone_detector:main',
             'cone_slam = platform_navigation.cone_slam:main',
+            'lane_follower = platform_navigation.lane_follower:main',
         ],
     },
 )
