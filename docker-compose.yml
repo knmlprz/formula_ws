@@ -47,6 +47,25 @@ services:
         colcon build --symlink-install --parallel-workers 1
         exec tail -f /dev/null
 
+  csi_camera:
+      # Obraz dopasowany dokładnie do L4T R32.5.0 (JetPack 4.5)
+      image: dustynv/ros:humble-ros-base-l4t-r32.5.0
+      container_name: jetson-csi-camera
+      runtime: nvidia
+      network_mode: host
+      ipc: host
+      privileged: true
+      restart: unless-stopped
+      environment:
+        - ROS_DOMAIN_ID=0
+        - DISPLAY=
+      volumes:
+        - /dev:/dev
+        - /tmp/argus_socket:/tmp/argus_socket
+      command: >
+        /bin/bash -c "source /opt/ros/humble/install/setup.bash &&
+        ros2 launch ros_deep_learning video_source.ros2.launch input:=csi://0 input_width:=640 input_height:=480 output:=display://0"
+
 volumes:
   ws_build:
   ws_install:
