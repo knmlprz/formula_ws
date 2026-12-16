@@ -1,52 +1,55 @@
-version: '3'
-
 services:
   jetson_ws:
     image: ros:humble-ros-base
     container_name: jetson-ros2_ws
     working_dir: /jetson_ws
-    
-    network_mode: "host"
-    privileged: true
+    network_mode: host
     ipc: host
-    pid: host
-    
-    runtime: nvidia
-
+    privileged: true
+    restart: unless-stopped
+    environment:
+      - ROS_DOMAIN_ID=0
     volumes:
       - ./src:/jetson_ws/src
+      - ws_build:/jetson_ws/build
+      - ws_install:/jetson_ws/install
+      - ws_log:/jetson_ws/log
       - /dev:/dev
-    
     stdin_open: true
     tty: true
-
     entrypoint: [""]
     command:
       - /bin/bash
       - -c
       - |
-        set -ex
-        echo "START-MARKER"
-        
-        echo "Acquire::Check-Valid-Until \"false\"; Acquire::AllowInsecureRepositories \"true\";" > /etc/apt/apt.conf.d/99ignore-gpg
-        
-        apt-get update --allow-insecure-repositories || true
-        apt-get install -y --allow-unauthenticated git i2c-tools libi2c-dev
-        
-        rm -rf /jetson_ws/src/*
-        git clone --recurse-submodules -b development https://github.com/knmlprz/formula_ws.git /tmp/repo
-        cp -a /tmp/repo/src/. /jetson_ws/src/
-        rm -rf /tmp/repo
-        
-        rosdep update --rosdistro humble
-        rosdep install --from-paths src --ignore-src -y --rosdistro humble \
+        set -e
+        # 1. Pakiety systemowe: tylko przy pierwszym starcie kontenera
+        if [ ! -f /root/.setup_done ]; then
+          apt-get update
+          apt-get install -y git i2c-tools libi2c-dev
+          rosdep update --rosdistro humble
+          echo 'source /opt/ros/humble/setup.bash' >> ~/.bashrc
+          echo 'source /jetson_ws/install/setup.bash' >> ~/.bashrc
+          touch /root/.setup_done
+        fi
+        # 2. Klon tylko wtedy, gdy src jest puste (NIE kasujemy plików hosta)
+        if [ -z "$$(ls -A /jetson_ws/src)" ]; then
+          git clone --recurse-submodules -b development \
+            https://github.com/knmlprz/formula_ws.git /tmp/repo
+          cp -a /tmp/repo/src/. /jetson_ws/src/
+          rm -rf /tmp/repo
+        fi
+        # 3. Zależności: szybkie, jeśli wszystko już jest
+        rosdep install --from-paths src --ignore-src -y -r --rosdistro humble \
           --skip-keys "gazebo_ros gazebo_ros_pkgs gazebo_plugins gz_ros2_control gazebo_ros2_control ros_gz ros_gz_sim ros_gz_bridge"
-        
-        rm -rf build/ install/ log/
+        # 4. Build przyrostowy: build/install są na wolumenach, więc nie od zera
         . /opt/ros/humble/setup.sh
-        colcon build
-        
-        grep -qxF 'source /opt/ros/humble/setup.bash' ~/.bashrc || echo 'source /opt/ros/humble/setup.bash' >> ~/.bashrc
-        grep -qxF 'source /jetson_ws/install/setup.bash' ~/.bashrc || echo 'source /jetson_ws/install/setup.bash' >> ~/.bashrc
-        
-        tail -f /dev/null
+        colcon build --symlink-install --parallel-workers 1
+        exec tail -f /dev/null
+
+volumes:
+  ws_build:
+  ws_install:
+  ws_log:
+
+
