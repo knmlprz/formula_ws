@@ -63,8 +63,9 @@ services:
         - /tmp/argus_socket:/tmp/argus_socket
       command: >
         /bin/bash -c "source /opt/ros/galactic/install/setup.bash &&
-        ros2 launch ros_deep_learning video_source.ros2.launch input:=csi://0 input_width:=640 input_height:=480 output:=display://0"
-        
+        apt-get update && apt-get install -y ros-galactic-gscam &&
+        ros2 run gscam gscam_node --ros-args -p gscam_config:='nvarguscamerasrc sensor-id=0 ! video/x-raw(memory:NVMM),width=640,height=480,framerate=30/1 ! nvvidconv ! video/x-raw,format=BGRx ! videoconvert ! video/x-raw,format=BGR ! appsink'"
+            
 volumes:
   ws_build:
   ws_install:
